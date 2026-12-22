@@ -2,20 +2,68 @@ package e2e
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
+	"io"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/strings77wzq/golem/tests/e2e/helpers"
 )
+
+// mcpHandshake performs the mandatory MCP stdio initialization sequence
+// (initialize -> response -> notifications/initialized) before tool calls.
+func mcpHandshake(t *testing.T, stdin io.Writer, scanner *bufio.Scanner) {
+	t.Helper()
+
+	initReq := `{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"golem-e2e","version":"0.1.0"}}}`
+	if _, err := stdin.Write([]byte(initReq + "\n")); err != nil {
+		t.Fatalf("write initialize: %v", err)
+	}
+
+	if !scanner.Scan() {
+		t.Fatalf("no initialize response from mcp-server (err=%v)", scanner.Err())
+	}
+	line := scanner.Text()
+
+	var initResp struct {
+		ID     *int
+		Result struct {
+			ProtocolVersion string
+			Capabilities    struct{ Tools json.RawMessage }
+		}
+		Error *struct {
+			Code    int    `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(line), &initResp); err != nil {
+		t.Fatalf("parse initialize response: %v\nraw: %s", err, line)
+	}
+	if initResp.Error != nil {
+		t.Fatalf("MCP initialize error: %d %s", initResp.Error.Code, initResp.Error.Message)
+	}
+
+	if initResp.ID == nil || *initResp.ID != 0 || initResp.Result.ProtocolVersion != "2025-03-26" || initResp.Result.Capabilities.Tools == nil {
+		t.Fatalf("incomplete MCP handshake: %s", line)
+	}
+	initializedNote := `{"jsonrpc":"2.0","method":"notifications/initialized"}`
+	if _, err := stdin.Write([]byte(initializedNote + "\n")); err != nil {
+		t.Fatalf("write notifications/initialized: %v", err)
+	}
+}
 
 func TestMcp_ToolsListIncludesSqlQuery(t *testing.T) {
 	binPath := helpers.BuildGolem(t)
 	dbPath := helpers.SeedDemoDB(t)
 
-	cmd := exec.Command(binPath, "mcp-server", "--db", dbPath)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, binPath, "mcp-server", "--db", dbPath)
 	cmd.Dir = filepath.Join(helpers.RepoRoot(t))
 
 	stdin, err := cmd.StdinPipe()
@@ -35,16 +83,19 @@ func TestMcp_ToolsListIncludesSqlQuery(t *testing.T) {
 		cmd.Wait()
 	}()
 
-	// Send tools/list request
+	// Complete MCP handshake and send tools/list request
+	scanner := bufio.NewScanner(stdout)
+	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	mcpHandshake(t, stdin, scanner)
+
 	req := `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
 	if _, err := stdin.Write([]byte(req + "\n")); err != nil {
 		t.Fatalf("write tools/list: %v", err)
 	}
 
 	// Read response
-	scanner := bufio.NewScanner(stdout)
 	if !scanner.Scan() {
-		t.Fatal("no response from mcp-server")
+		t.Fatalf("no response from mcp-server (err=%v)", scanner.Err())
 	}
 	line := scanner.Text()
 
@@ -84,7 +135,9 @@ func TestMcp_ToolsCallSqlQuery(t *testing.T) {
 	binPath := helpers.BuildGolem(t)
 	dbPath := helpers.SeedDemoDB(t)
 
-	cmd := exec.Command(binPath, "mcp-server", "--db", dbPath)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, binPath, "mcp-server", "--db", dbPath)
 	cmd.Dir = filepath.Join(helpers.RepoRoot(t))
 
 	stdin, err := cmd.StdinPipe()
@@ -104,21 +157,25 @@ func TestMcp_ToolsCallSqlQuery(t *testing.T) {
 		cmd.Wait()
 	}()
 
-	// Send tools/call for sql_query
+	// Complete MCP handshake and send tools/call for sql_query
+	scanner := bufio.NewScanner(stdout)
+	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	mcpHandshake(t, stdin, scanner)
+
 	req := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"sql_query","arguments":{"sql":"SELECT COUNT(*) as cnt FROM users"}}}`
 	if _, err := stdin.Write([]byte(req + "\n")); err != nil {
 		t.Fatalf("write tools/call: %v", err)
 	}
 
 	// Read response
-	scanner := bufio.NewScanner(stdout)
 	if !scanner.Scan() {
-		t.Fatal("no response from mcp-server")
+		t.Fatalf("no response from mcp-server (err=%v)", scanner.Err())
 	}
 	line := scanner.Text()
 
 	var resp struct {
 		Result struct {
+			IsError bool
 			Content []struct {
 				Type string `json:"type"`
 				Text string `json:"text"`
@@ -137,13 +194,13 @@ func TestMcp_ToolsCallSqlQuery(t *testing.T) {
 	}
 
 	// Assert non-empty content array
-	if len(resp.Result.Content) == 0 {
+	if resp.Result.IsError || len(resp.Result.Content) == 0 {
 		t.Fatal("expected non-empty content array")
 	}
 
 	// Assert content contains row data (5 users)
 	text := resp.Result.Content[0].Text
-	if !strings.Contains(text, "5") && !strings.Contains(text, "cnt") {
+	if !strings.Contains(text, "cnt") || !slices.ContainsFunc(strings.Split(text, "\n"), func(line string) bool { return strings.Trim(line, " |\t") == "5" }) {
 		t.Errorf("expected content to mention count, got: %s", text)
 	}
 }

@@ -24,11 +24,18 @@ builds:
 
 archives:
   - id: default
-    format: tar.gz
+    formats: [tar.gz]
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+      - docs/FLIGHT.md
+      - docs/design.md
+      - third_party/rqlite-sql-LICENSE
     name_template: "golem_{{.Version}}_{{.Os}}_{{.Arch}}"
     format_overrides:
       - goos: windows
-        format: zip
+        formats: [zip]
 
 checksum:
   name_template: "golem_{{.Version}}_checksums.txt"

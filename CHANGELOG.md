@@ -4,6 +4,18 @@ All notable changes to Golem will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.11.0] - 2026-12-22
+
+### Added
+- `golem mcp --db FILE` exposes only db_query, db_schema and db_explain over stdio.
+- `golem query` shares the SQLite SELECT policy and read-only driver. Results keep duplicate names, mask common sensitive cells and signal row, cell or byte truncation.
+- `golem check` and `golem replay` support offline denial regression tests using sanitized cases. Online calls record decision metadata locally before returning data.
+- `make e2e-flight` runs real binary contracts without a model. CI runs these on Linux and macOS.
+
+### Changed
+- Legacy MCP tests now initialize the SDK session and build in a per-test directory. Existing agent, gateway and mcp-server command behavior is preserved.
+- See the [usage and operating limits](docs/FLIGHT.md) before switching clients. Use a trusted SQLite copy. Masking is best effort and write plans are unsupported.
+
 ## [0.10.4] - 2026-08-01
 
 ### Added

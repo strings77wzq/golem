@@ -38,6 +38,11 @@ jobs:
         run: go vet ./...
       - name: Test
         run: go test -race -coverprofile=coverage.out ./...
+      - name: Model-free SQLite and MCP binary contracts
+        working-directory: tests/e2e
+        run: |
+          go vet ./...
+          go test -count=1 -timeout=3m -run '^(TestReadOnly|TestMcp_)' .
       - name: Upload coverage
         if: matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v4

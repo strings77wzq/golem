@@ -1,5 +1,5 @@
 // Package e2e holds black-box, end-to-end tests that exercise the real
-// Golem binary against a real local LLM (Ollama) and a real database.
+// Golem binary against SQLite and, for agent and gateway cases, Ollama.
 //
 // Architectural rule: this module MUST NOT import any package whose
 // path begins with "github.com/strings77wzq/golem/" other than through
@@ -15,7 +15,7 @@
 // requirement "Behavioural invariants, not literal text".
 //
 // When Ollama is not available locally (or the required model is not
-// pulled), every test in this module skips cleanly via t.Skip with an
+// pulled), only the model-dependent tests skip via t.Skip with an
 // actionable message. The overall test run remains green so that
 // contributors without Ollama installed are never blocked.
 package e2e

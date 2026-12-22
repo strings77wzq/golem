@@ -14,7 +14,7 @@ LDFLAGS := -s -w \
 
 GO_BUILD := CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)"
 
-.PHONY: build build-all test lint deps clean fmt vet check
+.PHONY: build build-all test lint deps clean fmt vet check e2e e2e-flight
 
 # Default target
 build:
@@ -57,6 +57,10 @@ vet:
 check: deps vet test
 	@echo "All checks passed!"
 
-# E2E tests (requires Ollama with qwen3:0.5b pulled)
+# Offline SQLite and MCP contracts use real, isolated binaries.
+e2e-flight:
+	cd tests/e2e && go test -count=1 -timeout=3m -run '^(TestReadOnly|TestMcp_)' .
+
+# Model-dependent tests in the full suite skip when Ollama is unavailable.
 e2e:
 	cd tests/e2e && go test ./... -count=1

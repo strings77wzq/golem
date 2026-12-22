@@ -1,6 +1,6 @@
 # `tests/e2e` — Black-box behavioural tests
 
-This module holds end-to-end tests that exercise the **real `golem` binary** against a **real local LLM (Ollama)** and a **real SQLite database**. The goal is to convert headline product claims from the README into automated, repeatable behavioural evidence.
+Run `make e2e-flight` at the repository root for the SQLite and MCP binary contracts. These require no model. The full suite also includes agent and gateway tests that use Ollama.
 
 > **Black-box rule.** This module MUST NOT import any package from the main project (`github.com/strings77wzq/golem/...`). Tests interact with Golem through its compiled binary, its CLI flags, its MCP stdio transport, and its HTTP gateway. See [`doc.go`](./doc.go) and the capability spec at [`openspec/specs/e2e-test-harness/spec.md`](../../openspec/specs/e2e-test-harness/spec.md) (after archive) or [the in-flight version](../../openspec/changes/e2e-harness-and-spec-cleanup/specs/e2e-test-harness/spec.md).
 
@@ -10,7 +10,7 @@ This module holds end-to-end tests that exercise the **real `golem` binary** aga
 
 - Tests **cannot** accidentally `import "github.com/strings77wzq/golem/core/..."` and lose their black-box property.
 - The main `go.mod` and `go.sum` stay clean — none of the E2E test machinery pollutes the production dependency graph.
-- The E2E module can ship with **only** the standard library as dependencies, making the build trivially reproducible.
+- The E2E module uses its own SQLite driver dependency to seed fixtures.
 
 Layer rules from `AGENTS.md §3` are preserved automatically because the main module never imports this directory either.
 

@@ -47,11 +47,7 @@ func RepoRoot(t *testing.T) string {
 func BuildGolem(t *testing.T) string {
 	t.Helper()
 	root := RepoRoot(t)
-	binDir := filepath.Join(root, "tests", "e2e", "bin")
-	if err := os.MkdirAll(binDir, 0o755); err != nil {
-		t.Fatalf("mkdir bin: %v", err)
-	}
-	binPath := filepath.Join(binDir, "golem")
+	binPath := filepath.Join(t.TempDir(), "golem")
 
 	cmd := exec.Command("go", "build", "-trimpath", "-o", binPath, "./cmd/golem")
 	cmd.Dir = root
@@ -60,10 +56,6 @@ func BuildGolem(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("go build failed: %v\n%s", err, out)
 	}
-
-	t.Cleanup(func() {
-		os.Remove(binPath)
-	})
 
 	return binPath
 }

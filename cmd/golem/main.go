@@ -32,7 +32,7 @@ import (
 )
 
 var (
-	version = "0.10.0"
+	version = "0.11.0"
 	commit  = "unknown"
 	date    = "unknown"
 )
@@ -47,6 +47,7 @@ func NewRootCommand() *cobra.Command {
 
 	cmd.PersistentFlags().StringP("config", "c", "", "config file path (default: ~/.golem/config.json)")
 
+	cmd.AddCommand(flightCommands()...)
 	cmd.AddCommand(
 		newVersionCommand(),
 		newAgentCommand(),
@@ -598,6 +599,9 @@ func mustGetString(cmd *cobra.Command, name string) string {
 func main() {
 	cmd := NewRootCommand()
 	if err := cmd.Execute(); err != nil {
+		if errors.Is(err, errDenied) {
+			os.Exit(2)
+		}
 		os.Exit(1)
 	}
 }
