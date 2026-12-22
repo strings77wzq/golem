@@ -38,6 +38,9 @@ vendor/
 .omx/
 .opencode/
 .claude/
+.codex/
+.omo/
+.agents/
 .specs/
 
 # AI agent files

@@ -11,8 +11,7 @@
 // Tests in this module assert behavioural invariants only — tool names
 // invoked, JSON-RPC method names, HTTP status codes, exit codes,
 // presence/absence of safety-gate error categories — and never assert
-// literal LLM-generated text. See specs/e2e-test-harness/spec.md,
-// requirement "Behavioural invariants, not literal text".
+// literal LLM-generated text.
 //
 // When Ollama is not available locally (or the required model is not
 // pulled), only the model-dependent tests skip via t.Skip with an

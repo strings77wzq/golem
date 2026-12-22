@@ -15,9 +15,10 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               names: [
-                'go', 'golang', 'ai-agent', 'cli', 'cloud-native',
-                'llm', 'rag', 'openai', 'anthropic', 'kubernetes',
-                'docker', 'cobra', 'mcp', 'react-agent', 'ai-assistant'
+                'go', 'golang', 'mcp', 'mcp-server',
+                'sqlite', 'sql', 'database', 'database-security',
+                'ai-agent', 'claude-code', 'coding-assistant',
+                'cli', 'single-binary', 'developer-tools'
               ]
             });
             console.log('Topics set successfully');

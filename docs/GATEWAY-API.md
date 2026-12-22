@@ -276,5 +276,4 @@ while (true) {
 ## Related
 
 - [Gateway Server](../internal/gateway/server.go)
-- [Streaming & Providers](../docs/study/06-streaming-and-providers.md)
-- [TUI Channel](../docs/study/07-tui-channel.md)
+- [TUI Commands](TUI-COMMANDS.md)

@@ -47,7 +47,7 @@ golem/
 │   ├── metrics/           # Prometheus-compatible metrics — ✅ Wired at /metrics endpoint
 │   └── security/          # Auth middleware, rate limiting, command sandbox
 ├── openspec/              # AI development specification (read this too)
-└── docs/study/            # Chinese learning guides (Wave 1–3)
+└── docs/                  # User guides, flight recorder design, and agent rules
 ```
 
 ---

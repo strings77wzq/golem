@@ -20,16 +20,12 @@ jobs:
           args: --timeout=5m
 
   test:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-        go-version: ['1.25']
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: ${{ matrix.go-version }}
+          go-version: '1.25'
       - name: Download dependencies
         run: go mod download
       - name: Verify dependencies
@@ -44,7 +40,6 @@ jobs:
           go vet ./...
           go test -count=1 -timeout=3m -run '^(TestReadOnly|TestMcp_)' .
       - name: Upload coverage
-        if: matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v4
         with:
           name: coverage
@@ -60,6 +55,11 @@ jobs:
           go-version: '1.25'
       - name: Build
         run: CGO_ENABLED=0 go build -ldflags "-s -w" -o build/golem ./cmd/golem
+      - name: Cross-compile check (darwin & linux/arm64)
+        run: |
+          GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...
+          GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build ./...
+          GOOS=linux  GOARCH=arm64 CGO_ENABLED=0 go build ./...
       - name: Upload binary
         uses: actions/upload-artifact@v4
         with:

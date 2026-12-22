@@ -156,7 +156,7 @@ The TUI (`internal/channels/tui/`) can be tested without starting a terminal:
 go test ./internal/channels/tui/... -v
 ```
 
-See [TUI Testing Strategy](../docs/study/07-tui-channel.md#testing-strategy) for details.
+See [TUI-COMMANDS.md](TUI-COMMANDS.md) for TUI usage and shortcuts.
 
 ## Testing Providers
 

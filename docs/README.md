@@ -1,13 +1,17 @@
 # Documentation Index
 
-## Getting Started
+## SQLite Read-Only MCP & Flight Recorder (v0.11.0+)
+
+| Document | Description |
+|----------|-------------|
+| [FLIGHT.md](FLIGHT.md) | Walkthrough: `golem mcp`, `golem query`, `golem check`, `golem replay` |
+| [design.md](design.md) | Scope, trust boundaries, fixed `sqlite-read-v1` policy, and design contract |
+
+## Getting Started (Agent & Gateway)
 
 | Document | Description |
 |----------|-------------|
 | [QUICKSTART.md](QUICKSTART.md) | 5-minute setup guide |
-| [FIRST-SUCCESS-DEMO.md](FIRST-SUCCESS-DEMO.md) | Shortest path to first working response |
-| [BEGINNER-LABS.md](BEGINNER-LABS.md) | Hands-on labs (mock provider, local Ollama) |
-| [TUTORIALS.md](TUTORIALS.md) | Progressive learning roadmap |
 
 ## Reference
 
@@ -19,6 +23,7 @@
 | [GATEWAY-API.md](GATEWAY-API.md) | HTTP API endpoints and OpenAI-compatible API |
 | [SECURITY.md](SECURITY.md) | Security best practices and threat model |
 | [TESTING.md](TESTING.md) | Testing guide and coverage expectations |
+| [logging.md](logging.md) | Structured `log/slog` and `trace_id` logging |
 
 ## Operations
 
@@ -28,10 +33,9 @@
 | [MONITORING.md](MONITORING.md) | Prometheus metrics and Grafana dashboards |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Common issues and fixes |
 
-## Learning
+## Project & Contributing
 
 | Document | Description |
 |----------|-------------|
-| [study/](study/) | Architecture walkthroughs (7 guides) |
 | [../AGENTS.md](../AGENTS.md) | Project architecture and rules |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | How to contribute |

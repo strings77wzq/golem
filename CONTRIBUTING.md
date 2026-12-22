@@ -113,17 +113,10 @@ Examples:
 
 ## Spec Hygiene
 
-This project uses [OpenSpec](https://openspec.org/) to track proposed
-changes under `openspec/changes/` and stable capability specs under
-`openspec/specs/`. To keep that directory truthful — landed work
-archived, partial work tracked, active work clearly labelled —
-maintainers run a periodic cleanup pass. The procedure for that pass
-(audit verdicts, archive vs. rollover decisions, status banners on
-active proposals) is defined in
-[`openspec/specs/proposal-lifecycle-hygiene/spec.md`](openspec/specs/proposal-lifecycle-hygiene/spec.md).
-Read it before opening or archiving an OpenSpec change so the
-`openspec validate` gate stays green and contributors are not surprised
-by stale proposals.
+This project uses [OpenSpec](https://openspec.org/) to track active
+changes under `openspec/changes/` and archived decisions under
+`openspec/changes/archive/`. Keep active proposals tidy by archiving
+completed work and linking only implemented behaviour in documentation.
 
 ## Reporting Issues and Requests
 

@@ -258,6 +258,5 @@ RAG document list JSON format:
 
 ## Related
 
-- [`golem init`](07-tui-channel.md) — interactive setup wizard
-- [`golem config`](README.md#configuration-management) — CLI config management
-- [Provider System](../docs/study/04-provider-system.md) — provider architecture
+- [`TUI-COMMANDS.md`](TUI-COMMANDS.md) — TUI slash commands and keyboard shortcuts
+- [`README.md`](README.md) — Documentation index

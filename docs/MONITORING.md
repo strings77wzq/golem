@@ -39,7 +39,7 @@ curl http://localhost:18790/metrics
 
 ## Available Metrics
 
-<!-- AUTO-GENERATED from internal/metrics/ -->
+<!-- AUTO-GENERATED from foundation/metrics/ -->
 ### HTTP Metrics (Gateway)
 
 | Metric | Type | Description |
@@ -53,7 +53,7 @@ curl http://localhost:18790/metrics
 To add custom metrics, use the metrics registry:
 
 ```go
-import "github.com/strings77wzq/golem/internal/metrics"
+import "github.com/strings77wzq/golem/foundation/metrics"
 
 // Create custom metrics
 myCounter := metrics.DefaultRegistry.NewCounter("my_counter", "Description")
@@ -240,4 +240,4 @@ spec:
 
 - [DEPLOY.md](DEPLOY.md) — Deployment guide
 - [GATEWAY-API.md](GATEWAY-API.md) — HTTP API reference
-- [internal/metrics/](internal/metrics/) — Metrics implementation
+- [foundation/metrics/](../foundation/metrics/) — Metrics implementation

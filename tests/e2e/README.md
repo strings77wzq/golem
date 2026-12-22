@@ -2,7 +2,7 @@
 
 Run `make e2e-flight` at the repository root for the SQLite and MCP binary contracts. These require no model. The full suite also includes agent and gateway tests that use Ollama.
 
-> **Black-box rule.** This module MUST NOT import any package from the main project (`github.com/strings77wzq/golem/...`). Tests interact with Golem through its compiled binary, its CLI flags, its MCP stdio transport, and its HTTP gateway. See [`doc.go`](./doc.go) and the capability spec at [`openspec/specs/e2e-test-harness/spec.md`](../../openspec/specs/e2e-test-harness/spec.md) (after archive) or [the in-flight version](../../openspec/changes/e2e-harness-and-spec-cleanup/specs/e2e-test-harness/spec.md).
+> **Black-box rule.** This module MUST NOT import any package from the main project (`github.com/strings77wzq/golem/...`). Tests interact with Golem through its compiled binary, its CLI flags, its MCP stdio transport, and its HTTP gateway. See [`doc.go`](./doc.go) and the read-only flight recorder spec at [`openspec/changes/archive/2026-12-22-v2-db-flight-recorder/specs/readonly-recorder/spec.md`](../../openspec/changes/archive/2026-12-22-v2-db-flight-recorder/specs/readonly-recorder/spec.md).
 
 ## Why a separate module?
 
@@ -26,7 +26,7 @@ Layer rules from `AGENTS.md §3` are preserved automatically because the main mo
    ollama pull qwen3:0.5b
    ```
 
-If any of those is missing, tests in this module **skip cleanly** with an actionable message — they do not fail. This is by design (see [the spec scenario "Graceful degradation when Ollama is absent"](../../openspec/changes/e2e-harness-and-spec-cleanup/specs/e2e-test-harness/spec.md)) so that contributors who have not installed Ollama are never blocked from merging unrelated PRs.
+If any of those is missing, tests in this module **skip cleanly** with an actionable message — they do not fail so contributors without Ollama installed are never blocked from merging unrelated PRs.
 
 ## Running locally
 

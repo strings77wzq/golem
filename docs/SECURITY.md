@@ -380,5 +380,5 @@ Log fields:
 ## Related
 
 - [DEPLOY.md](DEPLOY.md) — Deployment guide
-- [internal/security/](internal/security/) — Security implementation
-- [internal/gateway/](internal/gateway/) — Gateway implementation
+- [internal/security/](../internal/security/) — Security implementation
+- [internal/gateway/](../internal/gateway/) — Gateway implementation
