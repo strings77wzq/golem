@@ -61,3 +61,16 @@ func TestConfigListMissingFileReturnsEmptyObject(t *testing.T) {
 		t.Fatalf("config list missing file output = %q, want {}", stdout)
 	}
 }
+
+func TestConfigValidateCommand(t *testing.T) {
+	configPath := newTempConfigPath(t)
+	writeConfigFile(t, configPath, newTestConfig())
+
+	stdout, stderr, err := executeRootCommand(t, "--config", configPath, "config", "validate")
+	if err != nil {
+		t.Fatalf("config validate failed: %v stderr=%q", err, stderr)
+	}
+	if !strings.Contains(stdout, "Configuration is valid") {
+		t.Fatalf("unexpected validate output: %q", stdout)
+	}
+}

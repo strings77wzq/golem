@@ -17,8 +17,8 @@ type jsonEvent struct {
 	ToolOutput string `json:"tool_output,omitempty"`
 }
 
-// writeOllamaConfig creates a temporary config file with Ollama model entry.
-func writeOllamaConfig(t *testing.T) string {
+// writeFakeOpenAIConfig creates a temporary config pointing at a FakeOpenAIServer.
+func writeFakeOpenAIConfig(t *testing.T, apiBase string) string {
 	t.Helper()
 	configDir := t.TempDir()
 	configPath := filepath.Join(configDir, "config.json")
@@ -26,17 +26,17 @@ func writeOllamaConfig(t *testing.T) string {
 	config := map[string]interface{}{
 		"agents": map[string]interface{}{
 			"defaults": map[string]interface{}{
-				"model_name":    "ollama/qwen3:0.5b",
+				"model_name":    "openai/fake-model",
 				"max_tokens":    4096,
 				"system_prompt": "You are Golem, a helpful AI assistant that can query databases. Always use the sql_query tool to interact with databases.",
 			},
 		},
 		"model_list": []map[string]interface{}{
 			{
-				"model_name": "ollama/qwen3:0.5b",
-				"model":      "ollama/qwen3:0.5b",
-				"api_key":    "",
-				"api_base":   "http://127.0.0.1:11434",
+				"model_name": "openai/fake-model",
+				"model":      "openai/fake-model",
+				"api_key":    "test-key",
+				"api_base":   apiBase,
 			},
 		},
 	}

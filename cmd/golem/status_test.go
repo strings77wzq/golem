@@ -2,10 +2,12 @@ package main
 
 import (
 	"bytes"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"github.com/strings77wzq/golem/core/tools"
+	"github.com/strings77wzq/golem/internal/tool"
 )
 
 func TestStatus_ShowsToolCount(t *testing.T) {
@@ -36,7 +38,7 @@ func TestStatus_ShowsToolNames(t *testing.T) {
 }
 
 func TestStatus_EmptyRegistry(t *testing.T) {
-	registry := tools.NewRegistry()
+	registry := tool.NewRegistry()
 	buf := new(bytes.Buffer)
 
 	showStatusTools(buf, registry)
@@ -47,51 +49,20 @@ func TestStatus_EmptyRegistry(t *testing.T) {
 	}
 }
 
-func TestStatus_ShowsFeatures(t *testing.T) {
-	features := FeatureStatus{
-		MCPEnabled:    true,
-		MCPServers:    2,
-		RAGEnabled:    false,
-		MemoryEnabled: true,
-		SkillsEnabled: true,
-		SkillsCount:   5,
-	}
-	buf := new(bytes.Buffer)
+func TestStatus_CheckGatewayHealth(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/health" {
+			t.Errorf("expected path /health, got %q", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
 
-	showStatusFeatures(buf, features)
-
-	output := buf.String()
-	if !strings.Contains(output, "MCP:        enabled (2 servers)") {
-		t.Errorf("MCP status incorrect, got: %s", output)
-	}
-	if !strings.Contains(output, "RAG:        disabled") {
-		t.Errorf("RAG status incorrect, got: %s", output)
-	}
-	if !strings.Contains(output, "Memory:     enabled") {
-		t.Errorf("Memory status incorrect, got: %s", output)
-	}
-	if !strings.Contains(output, "Skills:     enabled (5)") {
-		t.Errorf("Skills status incorrect, got: %s", output)
-	}
-}
-
-func TestStatus_AllFeaturesDisabled(t *testing.T) {
-	features := FeatureStatus{}
-	buf := new(bytes.Buffer)
-
-	showStatusFeatures(buf, features)
-
-	output := buf.String()
-	if !strings.Contains(output, "MCP:        disabled") {
-		t.Errorf("MCP should be disabled, got: %s", output)
-	}
-	if !strings.Contains(output, "RAG:        disabled") {
-		t.Errorf("RAG should be disabled, got: %s", output)
-	}
-	if !strings.Contains(output, "Memory:     disabled") {
-		t.Errorf("Memory should be disabled, got: %s", output)
-	}
-	if !strings.Contains(output, "Skills:     disabled") {
-		t.Errorf("Skills should be disabled, got: %s", output)
+	var buf bytes.Buffer
+	checkGatewayHealth(&buf, srv.URL+"/health")
+	if !strings.Contains(buf.String(), "running") {
+		t.Errorf("expected running status, got %q", buf.String())
 	}
 }

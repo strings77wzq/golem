@@ -4,6 +4,25 @@ All notable changes to Golem will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.12.0] - 2026-12-23
+
+### Changed
+- Refactored repository from 16 top-level directories into a 4-directory Go Infra layout (`cmd/`, `internal/`, `docs/`, `tests/`) with strict unidirectional dependency boundaries enforced by `internal/arch_test.go` (`config`, `log`, `transport/{mcp,http,tui}`, `agent`, `flight`, `tool`, `client/{llm,db}`, `store`).
+- Separated CLI root help commands into **Flight Recorder** (`mcp`, `query`, `check`, `replay`, `demo-db`) and **AI Agent Runtime** (`agent`, `gateway`, `init`, `config`, `session`, `status`, `debug`, `version`) groups.
+
+### Added
+- Deterministic offline E2E suite in `tests/e2e` powered by an in-process `httptest` `FakeOpenAIServer` (zero Ollama required, zero skipped tests).
+- `--addr` and `--no-tools` flags on `golem gateway`.
+- Out-of-the-box `EchoProvider("mock")` default so `golem agent` works without external API keys.
+
+### Fixed
+- Implemented `StreamingProvider` (`ChatStream`) on `RetryProvider` (`internal/client/llm/backoff.go`), restoring multi-chunk SSE token streaming for wrapped OpenAI/Anthropic/Ollama providers with retries only before the first emitted token.
+- Deduplicated `RoleTool` emission in `internal/agent/loop.go` so `--json-events` emits one canonical `tool_result` event per tool call.
+- Fixed `golem status` gateway health check URL (`/health`).
+
+### Removed
+- Unused legacy directories (`core/`, `feature/`, `foundation/`, `config/`, `docker/`, `helm/`, `k8s/`, `openspec/`, `scripts/`, `internal/{channels,gateway,security,wiring}/`, extra docs outside `design.md` and `FLIGHT.md`), legacy `mcp-server` subcommand, and unused DB/cache drivers (`go-sql-driver/mysql`, `lib/pq`, `redis/go-redis`).
+
 ## [0.11.0] - 2026-12-22
 
 ### Added

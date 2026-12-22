@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -18,10 +20,25 @@ func TestAgentModelNotFound(t *testing.T) {
 	}
 }
 
-func TestAgentInvalidConfig(t *testing.T) {
-	_, _, err := executeRootCommand(t, "-c", "/nonexistent/config.json", "agent", "-m", "hello")
+func TestAgentMalformedConfig(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "bad.json")
+	if err := os.WriteFile(configPath, []byte("{bad json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := executeRootCommand(t, "-c", configPath, "agent", "-m", "hello")
 	if err == nil {
-		t.Fatal("expected error for invalid config path")
+		t.Fatal("expected error for malformed JSON config")
+	}
+}
+
+func TestAgentMissingConfigUsesEchoDefault(t *testing.T) {
+	configPath := newTempConfigPath(t) // does not exist
+	stdout, _, err := executeRootCommand(t, "-c", configPath, "agent", "--no-tui", "-m", "hello")
+	if err != nil {
+		t.Fatalf("expected missing config to use default echo provider, got error: %v", err)
+	}
+	if !strings.Contains(stdout, "[mock] hello") {
+		t.Fatalf("expected echo output containing '[mock] hello', got %q", stdout)
 	}
 }
 
@@ -42,19 +59,15 @@ func TestAgentNoInputNoTTY(t *testing.T) {
 	configPath := newTempConfigPath(t)
 	writeConfigFile(t, configPath, newTestConfig())
 
-	// Run without -m flag and without TTY
-	// This should fail because there's no input
 	_, _, err := executeRootCommand(t, "-c", configPath, "agent")
 	if err == nil {
-		// In test environment, this might succeed or fail depending on TTY detection
-		// We just verify it doesn't panic
 		return
 	}
 }
 
 func TestAgentCommandHasAllFlags(t *testing.T) {
 	cmd := newAgentCommand()
-	expectedFlags := []string{"message", "model", "continue", "no-tui", "skills-dir", "skills", "db", "infra", "rag", "mcp", "memory", "telegram", "json-events"}
+	expectedFlags := []string{"message", "model", "continue", "no-tui", "db", "sandbox", "json-events"}
 	for _, name := range expectedFlags {
 		if flag := cmd.Flags().Lookup(name); flag == nil {
 			t.Errorf("expected flag %q to be defined", name)
@@ -70,5 +83,14 @@ func TestAgentJsonEventsFlag(t *testing.T) {
 	}
 	if flag.DefValue != "false" {
 		t.Errorf("expected --json-events default to be false, got %q", flag.DefValue)
+	}
+}
+
+func TestGatewayCommandFlags(t *testing.T) {
+	cmd := newGatewayCommand()
+	for _, name := range []string{"addr", "no-tools", "auth-token", "rate-limit"} {
+		if flag := cmd.Flags().Lookup(name); flag == nil {
+			t.Errorf("expected gateway flag %q to be defined", name)
+		}
 	}
 }

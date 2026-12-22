@@ -29,7 +29,7 @@ build-all:
 
 # Run all tests with race detection
 test:
-	go test ./... -v -race
+	go test -race -count=1 ./...
 
 # Run linter (if installed)
 lint:
@@ -51,16 +51,16 @@ fmt:
 
 # Run go vet
 vet:
-	go vet ./...
+	CGO_ENABLED=0 go vet ./...
 
-# Full CI check: deps + fmt check + vet + test
+# Full CI check: deps + vet + test
 check: deps vet test
 	@echo "All checks passed!"
 
-# Offline SQLite and MCP contracts use real, isolated binaries.
-e2e-flight:
+# Offline SQLite and MCP binary contracts (zero external LLM required).
+e2e-flight: build
 	cd tests/e2e && go test -count=1 -timeout=3m -run '^(TestReadOnly|TestMcp_)' .
 
-# Model-dependent tests in the full suite skip when Ollama is unavailable.
-e2e:
-	cd tests/e2e && go test ./... -count=1
+# Full offline black-box E2E suite (uses FakeOpenAIServer, zero skips).
+e2e: build
+	cd tests/e2e && go vet ./... && go test -v -count=1 -timeout=3m ./...

@@ -26,13 +26,13 @@ linters:
     staticcheck:
       checks:
         - all
-        - -QF1012       # disable QR-code-like structures warning
+        - -QF1012
 
     gosec:
       severity: medium
       excludes:
-        - G104  # checks unsafe (audit mode)
-        - G115  # integer overflow conversion
+        - G104
+        - G115
 
   exclusions:
     rules:
@@ -40,19 +40,16 @@ linters:
         linters:
           - gosec
           - errcheck
-      - path: core/database/
+      - path: internal/client/db/
         linters:
-          - gosec      # SQL driver needs dynamic queries
-      - path: internal/wiring/tools\.go
+          - gosec      # SQL driver executes dynamic queries
+      - path: cmd/golem/cmd_agent\.go
         linters:
-          - errcheck   # pervasive Register() calls
-      - path: foundation/metrics/handler\.go
+          - errcheck   # registry setup
+      - path: internal/transport/http/openai_compat\.go
         linters:
-          - errcheck   # Prometheus handler fmt.Fprintf output
-      - path: cmd/golem/mcp_server\.go
-        linters:
-          - errcheck   # tool registration in MCP server mode
-      - path: internal/gateway/openai_compat\.go
+          - errcheck   # SSE stream fmt.Fprintf
+      - path: internal/transport/http/routes\.go
         linters:
           - errcheck   # SSE stream fmt.Fprintf
 

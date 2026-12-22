@@ -7,22 +7,22 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/strings77wzq/golem/core/tools"
+	"github.com/strings77wzq/golem/internal/tool"
 )
 
-func setupTestRegistry() *tools.Registry {
-	registry := tools.NewRegistry()
-	registry.Register(&tools.MockTool{
+func setupTestRegistry() *tool.Registry {
+	registry := tool.NewRegistry()
+	_ = registry.Register(&tool.MockTool{
 		ToolName:        "test_tool",
 		ToolDescription: "A test tool for debugging",
-		ToolParameters: []tools.ToolParameter{
+		ToolParameters: []tool.ToolParameter{
 			{Name: "query", Type: "string", Description: "The query to execute", Required: true},
 		},
 	})
-	registry.Register(&tools.MockTool{
+	_ = registry.Register(&tool.MockTool{
 		ToolName:        "another_tool",
 		ToolDescription: "Another test tool",
-		ToolParameters: []tools.ToolParameter{
+		ToolParameters: []tool.ToolParameter{
 			{Name: "path", Type: "string", Description: "File path", Required: false},
 		},
 	})
@@ -77,7 +77,7 @@ func TestDebugTools_ShowsParameters(t *testing.T) {
 }
 
 func TestDebugTools_EmptyRegistry(t *testing.T) {
-	registry := tools.NewRegistry()
+	registry := tool.NewRegistry()
 	cmd := newDebugToolsCommand(registry)
 
 	buf := new(bytes.Buffer)
@@ -96,10 +96,10 @@ func TestDebugTools_EmptyRegistry(t *testing.T) {
 }
 
 func TestDebugTools_SortedAlphabetically(t *testing.T) {
-	registry := tools.NewRegistry()
-	registry.Register(&tools.MockTool{ToolName: "zebra", ToolDescription: "Z"})
-	registry.Register(&tools.MockTool{ToolName: "alpha", ToolDescription: "A"})
-	registry.Register(&tools.MockTool{ToolName: "middle", ToolDescription: "M"})
+	registry := tool.NewRegistry()
+	_ = registry.Register(&tool.MockTool{ToolName: "zebra", ToolDescription: "Z"})
+	_ = registry.Register(&tool.MockTool{ToolName: "alpha", ToolDescription: "A"})
+	_ = registry.Register(&tool.MockTool{ToolName: "middle", ToolDescription: "M"})
 
 	cmd := newDebugToolsCommand(registry)
 	buf := new(bytes.Buffer)

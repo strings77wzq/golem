@@ -11,10 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/strings77wzq/golem/core/config"
-	"github.com/strings77wzq/golem/core/providers"
-	"github.com/strings77wzq/golem/core/session"
-	"github.com/strings77wzq/golem/internal/wiring"
+	"github.com/strings77wzq/golem/internal/client/llm"
+	"github.com/strings77wzq/golem/internal/config"
+	"github.com/strings77wzq/golem/internal/store"
 )
 
 func executeRootCommand(t *testing.T, args ...string) (string, string, error) {
@@ -22,7 +21,6 @@ func executeRootCommand(t *testing.T, args ...string) (string, string, error) {
 
 	cmd := NewRootCommand()
 	cmd.SetArgs(args)
-	var execErr error
 	stdoutR, stdoutW, err := os.Pipe()
 	if err != nil {
 		t.Fatalf("create stdout pipe: %v", err)
@@ -50,7 +48,7 @@ func executeRootCommand(t *testing.T, args ...string) (string, string, error) {
 		stderrDone <- buf.String()
 	}()
 
-	execErr = cmd.Execute()
+	execErr := cmd.Execute()
 	_ = stdoutW.Close()
 	_ = stderrW.Close()
 	os.Stdout = originalStdout
@@ -93,12 +91,12 @@ func newTestConfig() *config.Config {
 	}
 }
 
-func newTestSession(id string, updatedAt time.Time, contents ...string) *session.Session {
-	s := session.NewSession(id)
+func newTestSession(id string, updatedAt time.Time, contents ...string) *store.Session {
+	s := store.NewSession(id)
 	s.CreatedAt = updatedAt.Add(-time.Hour)
 	s.UpdatedAt = updatedAt
 	for _, content := range contents {
-		s.AddMessage(providers.Message{Role: providers.RoleUser, Content: content})
+		s.AddMessage(llm.Message{Role: llm.RoleUser, Content: content})
 	}
 	s.UpdatedAt = updatedAt
 	return s
@@ -124,6 +122,23 @@ func TestUnknownCommand(t *testing.T) {
 	}
 }
 
+func TestHelpShowsSeparatedGroups(t *testing.T) {
+	cmd := NewRootCommand()
+	var buf bytes.Buffer
+	cmd.SetOut(&buf)
+	cmd.SetErr(&buf)
+	cmd.SetArgs([]string{"--help"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("--help failed: %v", err)
+	}
+	out := buf.String()
+	for _, want := range []string{"Flight Recorder", "AI Agent Runtime", "mcp", "query", "agent", "gateway"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("--help missing %q:\n%s", want, out)
+		}
+	}
+}
+
 func TestListModelNames(t *testing.T) {
 	got := listModelNames(newTestConfig())
 	want := "mock/echo, gpt4, claude, deepseek"
@@ -132,8 +147,8 @@ func TestListModelNames(t *testing.T) {
 	}
 }
 
-func TestBuildToolRegistry(t *testing.T) {
-	registry := wiring.BuildToolRegistry(t.TempDir())
+func TestBuildTools(t *testing.T) {
+	registry := buildTools(t.TempDir())
 	defs := registry.ListDefinitions()
 	if len(defs) != 6 {
 		t.Fatalf("expected 6 tool definitions, got %d", len(defs))
@@ -150,8 +165,8 @@ func TestBuildToolRegistry(t *testing.T) {
 	}
 }
 
-func TestRegisterProviders(t *testing.T) {
-	factory := wiring.RegisterProviders(newTestConfig())
+func TestBuildProviders(t *testing.T) {
+	factory := buildProviders(newTestConfig())
 
 	for _, vendor := range []string{"mock", "openai", "anthropic", "deepseek"} {
 		if _, err := factory.GetProvider(vendor); err != nil {
@@ -178,7 +193,7 @@ func TestLoadConfigReturnsDefaultWhenMissing(t *testing.T) {
 		t.Fatalf("set config flag: %v", err)
 	}
 
-	cfg, err := loadConfig(cmd)
+	cfg, _, err := loadConfig(cmd)
 	if err != nil {
 		t.Fatalf("loadConfig failed: %v", err)
 	}
@@ -195,7 +210,7 @@ func TestLoadConfigReadsCustomFile(t *testing.T) {
 		t.Fatalf("set config flag: %v", err)
 	}
 
-	cfg, err := loadConfig(cmd)
+	cfg, _, err := loadConfig(cmd)
 	if err != nil {
 		t.Fatalf("loadConfig failed: %v", err)
 	}
@@ -205,17 +220,17 @@ func TestLoadConfigReadsCustomFile(t *testing.T) {
 }
 
 func TestResolveSessionID(t *testing.T) {
-	store := session.NewMemoryStore()
+	st := store.NewMemoryStore()
 	older := newTestSession("older", time.Now().Add(-2*time.Hour), "one")
 	latest := newTestSession("latest", time.Now().Add(-time.Hour), "two")
-	if err := store.Save(older); err != nil {
+	if err := st.Save(older); err != nil {
 		t.Fatalf("save older session: %v", err)
 	}
-	if err := store.Save(latest); err != nil {
+	if err := st.Save(latest); err != nil {
 		t.Fatalf("save latest session: %v", err)
 	}
 
-	resolved, err := resolveSessionID(store, "older")
+	resolved, err := resolveSessionID(st, "older")
 	if err != nil {
 		t.Fatalf("resolve explicit session: %v", err)
 	}
@@ -223,7 +238,7 @@ func TestResolveSessionID(t *testing.T) {
 		t.Fatalf("resolved explicit = %q, want older", resolved)
 	}
 
-	resolved, err = resolveSessionID(store, "last")
+	resolved, err = resolveSessionID(st, "last")
 	if err != nil {
 		t.Fatalf("resolve last session: %v", err)
 	}
@@ -231,28 +246,28 @@ func TestResolveSessionID(t *testing.T) {
 		t.Fatalf("resolved last = %q, want latest", resolved)
 	}
 
-	if _, err := resolveSessionID(store, "missing"); err == nil {
+	if _, err := resolveSessionID(st, "missing"); err == nil {
 		t.Fatal("expected missing session error")
 	}
 }
 
-func TestOpenAgentSessionStoreCreatesDatabase(t *testing.T) {
+func TestOpenSessionStoreCreatesDatabase(t *testing.T) {
 	cmd := NewRootCommand()
 	configPath := newTempConfigPath(t)
 	if err := cmd.PersistentFlags().Set("config", configPath); err != nil {
 		t.Fatalf("set config flag: %v", err)
 	}
 
-	store, err := openAgentSessionStore(cmd)
+	st, err := openSessionStore(cmd)
 	if err != nil {
-		t.Fatalf("openAgentSessionStore failed: %v", err)
+		t.Fatalf("openSessionStore failed: %v", err)
 	}
-	defer store.Close()
+	defer st.Close() //nolint:errcheck
 	saved := newTestSession("persisted", time.Now(), "hello")
-	if err := store.Save(saved); err != nil {
+	if err := st.Save(saved); err != nil {
 		t.Fatalf("save session: %v", err)
 	}
-	loaded, ok := store.Get("persisted")
+	loaded, ok := st.Get("persisted")
 	if !ok {
 		t.Fatal("expected saved session to be retrievable")
 	}
@@ -262,8 +277,8 @@ func TestOpenAgentSessionStoreCreatesDatabase(t *testing.T) {
 }
 
 func TestChoosePreset(t *testing.T) {
-	t.Run("valid choice", func(t *testing.T) {
-		reader := bufio.NewReader(strings.NewReader("2\n"))
+	t.Run("first choice", func(t *testing.T) {
+		reader := bufio.NewReader(strings.NewReader("1\n"))
 		preset, err := choosePreset(reader)
 		if err != nil {
 			t.Fatalf("choosePreset failed: %v", err)
@@ -274,7 +289,7 @@ func TestChoosePreset(t *testing.T) {
 	})
 
 	t.Run("second choice", func(t *testing.T) {
-		reader := bufio.NewReader(strings.NewReader("3\n"))
+		reader := bufio.NewReader(strings.NewReader("2\n"))
 		preset, err := choosePreset(reader)
 		if err != nil {
 			t.Fatalf("choosePreset failed: %v", err)
@@ -285,7 +300,7 @@ func TestChoosePreset(t *testing.T) {
 	})
 
 	t.Run("invalid then valid", func(t *testing.T) {
-		reader := bufio.NewReader(strings.NewReader("0\n99\n4\n"))
+		reader := bufio.NewReader(strings.NewReader("0\n99\n3\n"))
 		preset, err := choosePreset(reader)
 		if err != nil {
 			t.Fatalf("choosePreset failed: %v", err)

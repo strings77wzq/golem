@@ -7,8 +7,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -17,36 +17,45 @@ import (
 )
 
 func TestGateway_StreamEmitsTokens(t *testing.T) {
-	helpers.SkipIfUnavailable(t, "http://127.0.0.1:11434", "qwen3:0.5b")
+	fake := helpers.NewFakeOpenAIServer(t, helpers.TextTurn("Hello", " ", "world", "!"))
 
 	binPath := helpers.BuildGolem(t)
-	configPath := writeOllamaConfig(t)
-
-	// Find a free port
+	configPath := writeFakeOpenAIConfig(t, fake.URL())
 	port := freePort(t)
 
-	// Start gateway
 	cmd := exec.Command(binPath, "gateway",
 		"-c", configPath,
-		"--addr", fmt.Sprintf(":%d", port),
+		"--addr", fmt.Sprintf("127.0.0.1:%d", port),
+		"--no-tools",
 	)
-	cmd.Dir = filepath.Join(helpers.RepoRoot(t))
+	cmd.Dir = helpers.RepoRoot(t)
 
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("start gateway: %v", err)
 	}
-	defer cmd.Process.Kill()
+	t.Cleanup(func() {
+		if cmd.Process != nil {
+			_ = cmd.Process.Signal(os.Interrupt)
+		}
+		done := make(chan error, 1)
+		go func() { done <- cmd.Wait() }()
+		select {
+		case <-done:
+		case <-time.After(3 * time.Second):
+			if cmd.Process != nil {
+				_ = cmd.Process.Kill()
+			}
+			<-done
+		}
+	})
 
-	// Wait for gateway to be ready
 	baseURL := fmt.Sprintf("http://127.0.0.1:%d", port)
-	ready := waitForGateway(t, baseURL, 10*time.Second)
-	if !ready {
+	if !waitForGateway(t, baseURL, 10*time.Second) {
 		t.Fatal("gateway did not become ready")
 	}
 
-	// Send streaming request
 	reqBody, _ := json.Marshal(map[string]string{
-		"message": "Say hello in one word",
+		"message": "Say hello world",
 	})
 	resp, err := http.Post(baseURL+"/api/chat/stream", "application/json", bytes.NewReader(reqBody))
 	if err != nil {
@@ -61,7 +70,6 @@ func TestGateway_StreamEmitsTokens(t *testing.T) {
 		t.Fatalf("expected text/event-stream, got %q", ct)
 	}
 
-	// Parse SSE events
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
 		t.Fatalf("read body: %v", err)
@@ -69,32 +77,34 @@ func TestGateway_StreamEmitsTokens(t *testing.T) {
 
 	events := parseSSE(string(data))
 
-	// Count distinct data events (excluding [DONE])
 	dataEvents := 0
 	hasDone := false
+	var joined strings.Builder
 	for _, evt := range events {
 		if evt.data == "[DONE]" || evt.event == "done" {
 			hasDone = true
 		} else if evt.data != "" && evt.event != "error" {
 			dataEvents++
+			joined.WriteString(evt.data)
 		}
 	}
 
 	if dataEvents < 2 {
-		t.Errorf("expected ≥ 2 distinct data events, got %d (events: %+v)", dataEvents, events)
+		t.Errorf("expected >= 2 distinct data events, got %d (events: %+v)", dataEvents, events)
 	}
 	if !hasDone {
 		t.Error("expected 'done' terminator event")
 	}
+	if !strings.Contains(joined.String(), "Hello world!") {
+		t.Errorf("expected joined stream output to contain 'Hello world!', got %q", joined.String())
+	}
 }
 
-// sseEvent represents a parsed SSE event.
 type sseEvent struct {
 	event string
 	data  string
 }
 
-// parseSSE parses SSE text into events.
 func parseSSE(text string) []sseEvent {
 	var events []sseEvent
 	var current sseEvent
@@ -115,7 +125,6 @@ func parseSSE(text string) []sseEvent {
 	return events
 }
 
-// freePort returns an available TCP port.
 func freePort(t *testing.T) int {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -123,18 +132,17 @@ func freePort(t *testing.T) int {
 		t.Fatalf("free port: %v", err)
 	}
 	port := l.Addr().(*net.TCPAddr).Port
-	l.Close()
+	_ = l.Close()
 	return port
 }
 
-// waitForGateway polls the gateway until it responds or timeout.
 func waitForGateway(t *testing.T, baseURL string, timeout time.Duration) bool {
 	t.Helper()
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
 		resp, err := http.Get(baseURL + "/health")
 		if err == nil {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			if resp.StatusCode < 500 {
 				return true
 			}

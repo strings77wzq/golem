@@ -6,19 +6,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/strings77wzq/golem/core/providers"
-	"github.com/strings77wzq/golem/core/session"
+	"github.com/strings77wzq/golem/internal/client/llm"
+	"github.com/strings77wzq/golem/internal/store"
 )
 
-func seedSessionDatabase(t *testing.T, configPath string, sessions ...*session.Session) {
+func seedSessionDatabase(t *testing.T, configPath string, sessions ...*store.Session) {
 	t.Helper()
-	adapter, err := session.NewSQLiteAdapter(filepath.Join(filepath.Dir(configPath), "sessions.db"))
+	st, err := store.NewSQLiteStore(filepath.Join(filepath.Dir(configPath), "sessions.db"))
 	if err != nil {
-		t.Fatalf("open sqlite adapter: %v", err)
+		t.Fatalf("open sqlite store: %v", err)
 	}
-	defer adapter.Close()
+	defer st.Close() //nolint:errcheck
 	for _, sess := range sessions {
-		if err := adapter.Save(sess); err != nil {
+		if err := st.Save(sess); err != nil {
 			t.Fatalf("save session %s: %v", sess.ID, err)
 		}
 	}
@@ -26,14 +26,14 @@ func seedSessionDatabase(t *testing.T, configPath string, sessions ...*session.S
 
 func TestSessionListShowDeleteFlow(t *testing.T) {
 	configPath := newTempConfigPath(t)
-	sessA := session.NewSession("sess-a")
+	sessA := store.NewSession("sess-a")
 	sessA.CreatedAt = time.Now().Add(-2 * time.Hour)
 	sessA.UpdatedAt = time.Now().Add(-time.Hour)
-	sessA.AddMessage(providers.Message{Role: providers.RoleUser, Content: "hello"})
+	sessA.AddMessage(llm.Message{Role: llm.RoleUser, Content: "hello"})
 	sessA.UpdatedAt = time.Now().Add(-time.Hour)
 
-	sessB := session.NewSession("sess-b")
-	sessB.AddMessage(providers.Message{Role: providers.RoleAssistant, Content: "world"})
+	sessB := store.NewSession("sess-b")
+	sessB.AddMessage(llm.Message{Role: llm.RoleAssistant, Content: "world"})
 	seedSessionDatabase(t, configPath, sessA, sessB)
 
 	stdout, stderr, err := executeRootCommand(t, "--config", configPath, "session", "list")

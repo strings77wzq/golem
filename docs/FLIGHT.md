@@ -34,7 +34,7 @@ For one event, add `--trace-id ID` to replay. Without a trace, replay returns th
 
 ## Integrate with a client
 
-Start a stdio server with `golem mcp --db /absolute/path/copy.db`. Configure the client with the executable and argument array below. Existing `mcp-server` uses a separate, broader registry that may expose shell, filesystem or web tools. Select the new `mcp` command explicitly.
+Start a stdio server with `golem mcp --db /absolute/path/copy.db`. Configure the client with the executable and argument array below.
 
 ```json
 {

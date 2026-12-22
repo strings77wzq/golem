@@ -1,6 +1,0 @@
-apiVersion: v2
-name: golem
-description: AI Assistant built with Go
-type: application
-version: 0.1.0
-appVersion: "0.1.0"

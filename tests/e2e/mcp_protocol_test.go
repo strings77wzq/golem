@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -26,7 +25,7 @@ func mcpHandshake(t *testing.T, stdin io.Writer, scanner *bufio.Scanner) {
 	}
 
 	if !scanner.Scan() {
-		t.Fatalf("no initialize response from mcp-server (err=%v)", scanner.Err())
+		t.Fatalf("no initialize response from mcp (err=%v)", scanner.Err())
 	}
 	line := scanner.Text()
 
@@ -57,14 +56,15 @@ func mcpHandshake(t *testing.T, stdin io.Writer, scanner *bufio.Scanner) {
 	}
 }
 
-func TestMcp_ToolsListIncludesSqlQuery(t *testing.T) {
+func TestMcp_ToolsListIncludesFlightTools(t *testing.T) {
 	binPath := helpers.BuildGolem(t)
 	dbPath := helpers.SeedDemoDB(t)
+	ledgerPath := filepath.Join(t.TempDir(), "flight.db")
 
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, binPath, "mcp-server", "--db", dbPath)
-	cmd.Dir = filepath.Join(helpers.RepoRoot(t))
+	cmd := exec.CommandContext(ctx, binPath, "mcp", "--db", dbPath, "--flight-db", ledgerPath)
+	cmd.Dir = helpers.RepoRoot(t)
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -76,14 +76,13 @@ func TestMcp_ToolsListIncludesSqlQuery(t *testing.T) {
 	}
 
 	if err := cmd.Start(); err != nil {
-		t.Fatalf("start mcp-server: %v", err)
+		t.Fatalf("start mcp: %v", err)
 	}
 	defer func() {
-		stdin.Close()
-		cmd.Wait()
+		_ = stdin.Close()
+		_ = cmd.Wait()
 	}()
 
-	// Complete MCP handshake and send tools/list request
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	mcpHandshake(t, stdin, scanner)
@@ -93,9 +92,8 @@ func TestMcp_ToolsListIncludesSqlQuery(t *testing.T) {
 		t.Fatalf("write tools/list: %v", err)
 	}
 
-	// Read response
 	if !scanner.Scan() {
-		t.Fatalf("no response from mcp-server (err=%v)", scanner.Err())
+		t.Fatalf("no response from mcp (err=%v)", scanner.Err())
 	}
 	line := scanner.Text()
 
@@ -117,28 +115,26 @@ func TestMcp_ToolsListIncludesSqlQuery(t *testing.T) {
 		t.Fatalf("MCP error: %d %s", resp.Error.Code, resp.Error.Message)
 	}
 
-	// Assert sql_query is in tool list
-	found := false
 	var toolNames []string
-	for _, tool := range resp.Result.Tools {
-		toolNames = append(toolNames, tool.Name)
-		if tool.Name == "sql_query" {
-			found = true
-		}
+	for _, tl := range resp.Result.Tools {
+		toolNames = append(toolNames, tl.Name)
 	}
-	if !found {
-		t.Errorf("sql_query not in tool list: %v", toolNames)
+	slices.Sort(toolNames)
+	want := []string{"db_explain", "db_query", "db_schema"}
+	if !slices.Equal(toolNames, want) {
+		t.Errorf("tools/list = %v, want %v", toolNames, want)
 	}
 }
 
-func TestMcp_ToolsCallSqlQuery(t *testing.T) {
+func TestMcp_ToolsCallDbQuery(t *testing.T) {
 	binPath := helpers.BuildGolem(t)
 	dbPath := helpers.SeedDemoDB(t)
+	ledgerPath := filepath.Join(t.TempDir(), "flight.db")
 
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, binPath, "mcp-server", "--db", dbPath)
-	cmd.Dir = filepath.Join(helpers.RepoRoot(t))
+	cmd := exec.CommandContext(ctx, binPath, "mcp", "--db", dbPath, "--flight-db", ledgerPath)
+	cmd.Dir = helpers.RepoRoot(t)
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -150,26 +146,24 @@ func TestMcp_ToolsCallSqlQuery(t *testing.T) {
 	}
 
 	if err := cmd.Start(); err != nil {
-		t.Fatalf("start mcp-server: %v", err)
+		t.Fatalf("start mcp: %v", err)
 	}
 	defer func() {
-		stdin.Close()
-		cmd.Wait()
+		_ = stdin.Close()
+		_ = cmd.Wait()
 	}()
 
-	// Complete MCP handshake and send tools/call for sql_query
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	mcpHandshake(t, stdin, scanner)
 
-	req := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"sql_query","arguments":{"sql":"SELECT COUNT(*) as cnt FROM users"}}}`
+	req := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"db_query","arguments":{"sql":"SELECT COUNT(*) AS cnt FROM users"}}}`
 	if _, err := stdin.Write([]byte(req + "\n")); err != nil {
 		t.Fatalf("write tools/call: %v", err)
 	}
 
-	// Read response
 	if !scanner.Scan() {
-		t.Fatalf("no response from mcp-server (err=%v)", scanner.Err())
+		t.Fatalf("no response from mcp (err=%v)", scanner.Err())
 	}
 	line := scanner.Text()
 
@@ -193,14 +187,21 @@ func TestMcp_ToolsCallSqlQuery(t *testing.T) {
 		t.Fatalf("MCP error: %d %s", resp.Error.Code, resp.Error.Message)
 	}
 
-	// Assert non-empty content array
 	if resp.Result.IsError || len(resp.Result.Content) == 0 {
-		t.Fatal("expected non-empty content array")
+		t.Fatalf("expected successful non-empty content, got %+v", resp.Result)
 	}
 
-	// Assert content contains row data (5 users)
-	text := resp.Result.Content[0].Text
-	if !strings.Contains(text, "cnt") || !slices.ContainsFunc(strings.Split(text, "\n"), func(line string) bool { return strings.Trim(line, " |\t") == "5" }) {
-		t.Errorf("expected content to mention count, got: %s", text)
+	var reply flightReply
+	if err := json.Unmarshal([]byte(resp.Result.Content[0].Text), &reply); err != nil {
+		t.Fatalf("parse flight response JSON: %v\nraw: %s", err, resp.Result.Content[0].Text)
+	}
+	if reply.Status != "OK" {
+		t.Fatalf("expected status OK, got %+v", reply)
+	}
+	if !slices.Contains(reply.Columns, "cnt") {
+		t.Errorf("expected columns to contain cnt, got %v", reply.Columns)
+	}
+	if len(reply.Rows) != 1 || len(reply.Rows[0]) != 1 || reply.Rows[0][0] != float64(5) {
+		t.Errorf("expected rows [[5]], got %+v", reply.Rows)
 	}
 }
